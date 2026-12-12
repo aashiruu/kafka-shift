@@ -14,9 +14,17 @@ versions:
 	@go version || true
 
 lint:
-	@shellcheck scripts/*.sh
-	@yamllint -d relaxed .github/workflows
-	@if [ -d k8s-gitops ] && find k8s-gitops -name '*.yaml' -o -name '*.yml' | grep -q .; then \
+	@if command -v shellcheck >/dev/null 2>&1; then \
+		shellcheck scripts/*.sh; \
+	else \
+		echo "shellcheck not installed locally (enforced in CI)"; \
+	fi
+	@if command -v yamllint >/dev/null 2>&1; then \
+		yamllint -d relaxed .github/workflows; \
+	else \
+		echo "yamllint not installed locally (enforced in CI)"; \
+	fi
+	@if command -v kubeconform >/dev/null 2>&1 && [ -d k8s-gitops ] && find k8s-gitops -name '*.yaml' -o -name '*.yml' | grep -q .; then \
 		kubeconform -strict -ignore-missing-schemas k8s-gitops; \
 	fi
 	@if [ -f go.mod ]; then \
