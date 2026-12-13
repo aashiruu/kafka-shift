@@ -8,9 +8,9 @@
     "connection.username": "postgres",
     "connection.password": "postgres",
     "insert.mode": "upsert",
-    "pk.mode": "record_key",
-    "primary.key.mode": "record_key",
-    "delete.enabled": "true",
+    "primary.key.mode": "record_value",
+    "primary.key.fields": "id",
+    "delete.enabled": "false",
     "table.name.format": "events_sink_<PIPELINE>"
   }
 }

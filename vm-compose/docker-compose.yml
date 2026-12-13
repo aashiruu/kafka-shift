@@ -23,7 +23,7 @@ services:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
 
   postgres-source:
     image: postgres:16-alpine
@@ -74,25 +74,33 @@ services:
         condition: service_healthy
     environment:
       KAFKA_HEAP_OPTS: "${CONNECT_HEAP_OPTS:--Xms768m -Xmx768m}"
-      CONNECT_BOOTSTRAP_SERVERS: "kafka:9092"
-      CONNECT_REST_ADVERTISED_HOST_NAME: "kafka-connect"
-      CONNECT_GROUP_ID: "kafka-shift-vm-connect"
-      CONNECT_CONFIG_STORAGE_TOPIC: "_connect_configs"
-      CONNECT_OFFSET_STORAGE_TOPIC: "_connect_offsets"
-      CONNECT_STATUS_STORAGE_TOPIC: "_connect_statuses"
-      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
-      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
-      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
-      CONNECT_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
-      CONNECT_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
-      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
-      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
-      CONNECT_PLUGIN_PATH: "/usr/share/java,/opt/kafka/plugins"
     ports:
       - "8083:8083"
     volumes:
       - connect_plugins:/opt/kafka/plugins
-    command: ["/opt/kafka/bin/connect-distributed.sh", "/opt/kafka/config/connect-distributed.properties"]
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        cat > /tmp/connect-distributed.properties <<EOF
+        bootstrap.servers=kafka:9092
+        group.id=kafka-shift-vm-connect
+        key.converter=org.apache.kafka.connect.json.JsonConverter
+        value.converter=org.apache.kafka.connect.json.JsonConverter
+        key.converter.schemas.enable=false
+        value.converter.schemas.enable=false
+        offset.storage.topic=_connect_offsets
+        offset.storage.replication.factor=1
+        config.storage.topic=_connect_configs
+        config.storage.replication.factor=1
+        status.storage.topic=_connect_statuses
+        status.storage.replication.factor=1
+        rest.host.name=0.0.0.0
+        rest.port=8083
+        plugin.path=/opt/kafka/plugins
+        EOF
+        exec /opt/kafka/bin/connect-distributed.sh /tmp/connect-distributed.properties
 
 volumes:
   kafka_data:
