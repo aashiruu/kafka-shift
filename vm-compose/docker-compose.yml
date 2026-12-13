@@ -1,0 +1,101 @@
+services:
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: kafka-kraft
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_HEAP_OPTS: "${KAFKA_HEAP_OPTS:--Xms768m -Xmx768m}"
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres-source:
+    image: postgres:16-alpine
+    container_name: pg-source
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=8", "-c", "max_wal_senders=8"]
+    environment:
+      POSTGRES_USER: "${PG_SOURCE_USER:-postgres}"
+      POSTGRES_PASSWORD: "${PG_SOURCE_PASSWORD:-postgres}"
+      POSTGRES_DB: "${PG_SOURCE_DB:-source_db}"
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_source_data:/var/lib/postgresql/data
+      - ./postgres-source-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_SOURCE_USER:-postgres} -d ${PG_SOURCE_DB:-source_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-sink:
+    image: postgres:16-alpine
+    container_name: pg-sink
+    environment:
+      POSTGRES_USER: "${PG_SINK_USER:-postgres}"
+      POSTGRES_PASSWORD: "${PG_SINK_PASSWORD:-postgres}"
+      POSTGRES_DB: "${PG_SINK_DB:-sink_db}"
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_sink_data:/var/lib/postgresql/data
+      - ./postgres-sink-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_SINK_USER:-postgres} -d ${PG_SINK_DB:-sink_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  kafka-connect:
+    image: apache/kafka:4.3.2
+    container_name: kafka-connect-vm
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres-source:
+        condition: service_healthy
+      postgres-sink:
+        condition: service_healthy
+    environment:
+      KAFKA_HEAP_OPTS: "${CONNECT_HEAP_OPTS:--Xms768m -Xmx768m}"
+      CONNECT_BOOTSTRAP_SERVERS: "kafka:9092"
+      CONNECT_REST_ADVERTISED_HOST_NAME: "kafka-connect"
+      CONNECT_GROUP_ID: "kafka-shift-vm-connect"
+      CONNECT_CONFIG_STORAGE_TOPIC: "_connect_configs"
+      CONNECT_OFFSET_STORAGE_TOPIC: "_connect_offsets"
+      CONNECT_STATUS_STORAGE_TOPIC: "_connect_statuses"
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_PLUGIN_PATH: "/usr/share/java,/opt/kafka/plugins"
+    ports:
+      - "8083:8083"
+    volumes:
+      - connect_plugins:/opt/kafka/plugins
+    command: ["/opt/kafka/bin/connect-distributed.sh", "/opt/kafka/config/connect-distributed.properties"]
+
+volumes:
+  kafka_data:
+  pg_source_data:
+  pg_sink_data:
+  connect_plugins:

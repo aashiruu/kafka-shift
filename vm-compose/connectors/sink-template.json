@@ -1,0 +1,16 @@
+{
+  "name": "snk-pipeline-<PIPELINE>",
+  "config": {
+    "connector.class": "io.debezium.connector.jdbc.JdbcSinkConnector",
+    "tasks.max": "1",
+    "topics": "shift.<PIPELINE>.public.events_<PIPELINE>",
+    "connection.url": "jdbc:postgresql://postgres-sink:5432/sink_db",
+    "connection.username": "postgres",
+    "connection.password": "postgres",
+    "insert.mode": "upsert",
+    "pk.mode": "record_key",
+    "primary.key.mode": "record_key",
+    "delete.enabled": "true",
+    "table.name.format": "events_sink_<PIPELINE>"
+  }
+}
