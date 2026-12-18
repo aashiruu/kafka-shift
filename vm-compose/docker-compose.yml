@@ -88,8 +88,8 @@ services:
         group.id=kafka-shift-vm-connect
         key.converter=org.apache.kafka.connect.json.JsonConverter
         value.converter=org.apache.kafka.connect.json.JsonConverter
-        key.converter.schemas.enable=false
-        value.converter.schemas.enable=false
+        key.converter.schemas.enable=true
+        value.converter.schemas.enable=true
         offset.storage.topic=_connect_offsets
         offset.storage.replication.factor=1
         config.storage.topic=_connect_configs
