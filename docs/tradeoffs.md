@@ -17,3 +17,6 @@
 * Generating /tmp/connect-distributed.properties at container start and mounting a connect_plugins volume separates broker and Connect setup while requiring an initial plugin download step.
 * Enabling key and value schemas (`schemas.enable=true`) on Connect with `primary.key.mode=record_key` and `primary.key.fields=id` provides schema-backed `Struct` records for Debezium JDBC sink `3.2.6.Final`, at the cost of larger JSON payloads and deleting legacy schemaless topics on converter changes.
 * Terminating active replication-slot backends (`pg_terminate_backend`) and recreating `kafka-connect-vm` recovers stalled Debezium slots without dropping logical offsets, at the cost of manual recovery when connector churn leaves an active WAL sender.
+## Stage 3: VM-Style Operations
+* Pause/resume (`O2`) keeps connector registration intact and avoids slot/task teardown, though rebalance jitter can produce occasional tail spikes (3,850 ms max).
+* Delete/recreate (`O3`) adds startup overhead (2,098 ms median) compared to restart (`O1`, 1,368 ms median), making in-place restart preferable for routine recovery.

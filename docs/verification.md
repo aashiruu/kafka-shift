@@ -13,3 +13,6 @@
 * Configured vm-compose stack with kafka-kraft, pg-source, pg-sink, and kafka-connect-vm, plus Debezium PostgreSQL source and JDBC sink 3.2.6.Final plugins in vm-compose_connect_plugins.
 * Enabled `schemas.enable=true` on fresh topics with `primary.key.mode=record_key` and `primary.key.fields=id`; resolved `dbz_slot_a` and `dbz_slot_c` active-PID contention by terminating the stale backends and recreating `kafka-connect-vm` (all 6 connectors and tasks `RUNNING`).
 * Verified 3 converged baseline runs (`pipelines=a,b,c`, `keys=10`, `rate=15`, `duration=5s`): Run 1 `source=64 sink=64 lost=0 duplicates=0 out_of_order=0`, Run 2 `source=67 sink=67 lost=0 duplicates=0 out_of_order=0`, Run 3 `source=47 sink=47 lost=0 duplicates=0 out_of_order=0`.
+## Stage 3: VM-Style Operations
+* Executed `/tmp/stage3_vm_ops.sh 10` against `vm-compose` (`O1`–`O4`, 40 total runs): all runs converged with `lost=0`, `duplicates=0`, and `out_of_order=0`.
+* Observed medians: O1 1,368 ms, O2 1,182 ms, O3 2,098 ms, O4 1,304 ms (worst-case single run: O2 #7 at 3,850 ms).
